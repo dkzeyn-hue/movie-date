@@ -1,0 +1,66 @@
+# Render Blueprint for MOVIE DATE
+# Deploy: Connect your GitHub/GitLab repository on Render -> Blueprint -> Select this repo.
+# Note: Render Free web services sleep after inactivity and have ephemeral local disks.
+# Always configure S3-compatible object storage (e.g., Cloudflare R2 or Backblaze B2)
+# for temporary room-scoped video uploads.
+
+services:
+  - type: web
+    name: movie-date
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: APP_ORIGIN
+        sync: false # Set to your Render URL, e.g. https://movie-date.onrender.com
+      - key: DATABASE_URL
+        fromDatabase:
+          name: movie-date-db
+          property: connectionString
+      - key: STORAGE_MODE
+        value: s3
+      - key: STORAGE_STREAM_MODE
+        value: proxy
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        value: auto
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_FORCE_PATH_STYLE
+        value: "false"
+      - key: MAX_UPLOAD_MB
+        value: "250"
+      - key: ROOM_EXPIRY_HOURS
+        value: "12"
+      - key: HOST_DISCONNECT_GRACE_SECONDS
+        value: "60"
+      - key: CLEANUP_INTERVAL_SECONDS
+        value: "30"
+      - key: CLEANUP_MAX_RETRIES
+        value: "12"
+      - key: CLEANUP_BASE_BACKOFF_SECONDS
+        value: "15"
+      - key: YOUTUBE_API_KEY
+        sync: false # Optional: leave empty for paste-URL mode
+
+databases:
+  - name: movie-date-db
+    databaseName: movie_date
+    user: movie_date_user
+    plan: free
+    region: oregon
