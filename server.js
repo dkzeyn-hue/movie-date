@@ -27,6 +27,14 @@ function createOriginValidator() {
     if (!origin) return callback(null, true);
     const normalized = origin.replace(/\/+$/, '');
     if (config.allowedOrigins.includes(normalized)) return callback(null, true);
+    if (config.isProd) {
+      try {
+        const parsed = new URL(normalized);
+        if (parsed.hostname.endsWith('.onrender.com')) {
+          return callback(null, true);
+        }
+      } catch {}
+    }
     if (!config.isProd) {
       // Allow LAN/localhost origins during local development testing
       if (/^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/.test(normalized)) {
