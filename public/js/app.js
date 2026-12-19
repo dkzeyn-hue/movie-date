@@ -738,6 +738,27 @@
       }
     });
 
+    $('btn-yt-queue').addEventListener('click', async () => {
+      const errEl = $('yt-error');
+      errEl.classList.add('hidden');
+      const raw = $('yt-link-input').value.trim();
+      if (!raw) return;
+      try {
+        const info = await api.resolveYouTube(raw);
+        await api.addToQueue(state.room.rawCode, {
+          mediaType: 'youtube',
+          mediaId: info.videoId,
+          title: info.title,
+        });
+        $('yt-link-input').value = '';
+        toast('Added to queue!', 'success');
+        closeModal('modal-media');
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+      }
+    });
+
     // YouTube keyword search
     $('yt-search-form').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1011,6 +1032,28 @@
         });
         closeModal('modal-media');
       };
+
+      const btnQueue = document.createElement('button');
+      btnQueue.type = 'button';
+      btnQueue.className = 'btn btn-ghost btn-sm';
+      btnQueue.textContent = '+ Queue';
+      btnQueue.style.marginLeft = '8px';
+      btnQueue.style.alignSelf = 'center';
+      btnQueue.onclick = async (e) => {
+        e.stopPropagation();
+        try {
+          await api.addToQueue(state.room.rawCode, {
+            mediaType: 'youtube',
+            mediaId: it.videoId,
+            title: it.title,
+          });
+          toast('Added to queue!', 'success');
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      };
+
+      btn.appendChild(btnQueue);
       wrap.appendChild(btn);
     }
   }
