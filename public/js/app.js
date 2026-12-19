@@ -424,6 +424,7 @@
     socket.on('chat:message', (msg) => appendChatMessage(msg));
     socket.on('room:members', ({ members }) => renderMembers(members));
     socket.on('room:uploads', ({ uploads }) => renderUploads(uploads));
+    socket.on('queue:updated', ({ queue }) => renderQueue(queue));
     socket.on('room:updated', ({ room }) => {
       if (room) {
         state.room = room;
@@ -467,6 +468,7 @@
     renderMembers(data.members || []);
     renderChatMessages(data.messages || []);
     renderUploads(data.uploads || []);
+    api.getQueue(data.room.rawCode).then(res => renderQueue(res.queue)).catch(() => {});
 
     connectSocket(data.room.rawCode);
   }
@@ -621,6 +623,7 @@
       switchSideTab('members');
     });
     $('tab-chat').addEventListener('click', () => switchSideTab('chat'));
+    $('tab-queue').addEventListener('click', () => switchSideTab('queue'));
     $('tab-members').addEventListener('click', () => switchSideTab('members'));
 
     // Leave room
@@ -857,12 +860,101 @@
 
   function switchSideTab(tab) {
     const isChat = tab === 'chat';
+    const isQueue = tab === 'queue';
+    const isMembers = tab === 'members';
+
     $('tab-chat').classList.toggle('active', isChat);
     $('tab-chat').setAttribute('aria-selected', String(isChat));
-    $('tab-members').classList.toggle('active', !isChat);
-    $('tab-members').setAttribute('aria-selected', String(!isChat));
+    $('tab-queue').classList.toggle('active', isQueue);
+    $('tab-queue').setAttribute('aria-selected', String(isQueue));
+    $('tab-members').classList.toggle('active', isMembers);
+    $('tab-members').setAttribute('aria-selected', String(isMembers));
+
     $('panel-chat').classList.toggle('hidden', !isChat);
-    $('panel-members').classList.toggle('hidden', isChat);
+    $('panel-queue').classList.toggle('hidden', !isQueue);
+    $('panel-members').classList.toggle('hidden', !isMembers);
+  }
+
+  function initTheme() {
+    const saved = loadLocal('movie_date_theme', 'dark');
+    document.documentElement.setAttribute('data-theme', saved);
+    const toggleTheme = () => {
+      const current = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', current);
+      saveLocal('movie_date_theme', current);
+      toast(`Switched to ${current} mode.`, 'info');
+    };
+    const btnHome = $('btn-home-theme');
+    const btnRoom = $('btn-room-theme');
+    if (btnHome) btnHome.onclick = toggleTheme;
+    if (btnRoom) btnRoom.onclick = toggleTheme;
+  }
+
+  function renderQueue(queue = []) {
+    const list = $('queue-list');
+    const countTab = $('queue-count-tab');
+    if (countTab) countTab.textContent = String(queue.length);
+    list.innerHTML = '';
+    if (queue.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'empty-hint';
+      li.textContent = 'Queue is empty.';
+      list.appendChild(li);
+      return;
+    }
+    for (const item of queue) {
+      const li = document.createElement('li');
+      li.className = 'queue-item';
+
+      const info = document.createElement('div');
+      info.className = 'queue-item-info';
+
+      const title = document.createElement('span');
+      title.className = 'queue-item-title';
+      title.textContent = item.title;
+
+      const meta = document.createElement('span');
+      meta.className = 'queue-item-meta';
+      meta.textContent = `Added by ${item.addedBy}`;
+
+      info.appendChild(title);
+      info.appendChild(meta);
+      li.appendChild(info);
+
+      const actions = document.createElement('div');
+      actions.className = 'queue-item-actions';
+
+      if (state.role === 'host') {
+        const btnPlay = document.createElement('button');
+        btnPlay.className = 'btn btn-primary btn-sm';
+        btnPlay.textContent = 'Play';
+        btnPlay.onclick = () => {
+          emitPlaybackControl('select', {
+            mediaType: item.mediaType,
+            mediaId: item.mediaId,
+            title: item.title,
+            autoPlay: true,
+          });
+          api.removeFromQueue(state.room.rawCode, item.id).catch(() => {});
+        };
+        actions.appendChild(btnPlay);
+      }
+
+      const btnRemove = document.createElement('button');
+      btnRemove.className = 'btn btn-ghost btn-sm';
+      btnRemove.textContent = 'Remove';
+      btnRemove.onclick = async () => {
+        try {
+          await api.removeFromQueue(state.room.rawCode, item.id);
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      };
+      actions.appendChild(btnRemove);
+
+      li.appendChild(actions);
+      list.appendChild(li);
+    }
   }
 
   function switchMediaTab(tab) {
@@ -927,20 +1019,7 @@
   // BOOTSTRAP
   // ============================================================
   async function init() {
-    const savedTheme = loadLocal('movie_date_theme', 'dark');
-    document.documentElement.setAttribute('data-theme', savedTheme);
-
-    const btnToggleTheme = $('btn-toggle-theme');
-    if (btnToggleTheme) {
-      btnToggleTheme.addEventListener('click', () => {
-        const current = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-        document.documentElement.setAttribute('data-theme', current);
-        saveLocal('movie_date_theme', current);
-        closeModal('modal-settings');
-        toast(`Switched to ${current} mode.`, 'info');
-      });
-    }
-
+    initTheme();
     bindEvents();
     $('display-name-input').value = state.displayName;
     updateHomeAvatar();

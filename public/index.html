@@ -18,8 +18,9 @@
   <main id="home-view" class="home-view">
     <div class="ambient-glow" aria-hidden="true"></div>
     <div class="home-shell">
-      <header class="home-brand">
+      <header class="home-brand" style="position: relative;">
         <span class="wordmark" aria-label="MOVIE DATE">MOVIE<span class="wordmark-accent">DATE</span></span>
+        <button type="button" id="btn-home-theme" class="btn btn-ghost btn-sm" style="position: absolute; top: 0; right: 0;" title="Toggle Light/Dark Theme">🌓 Theme</button>
         <p class="tagline">Private, synchronized watch parties. Share a code, play YouTube or uploaded videos, and chat over glass.</p>
       </header>
 
@@ -123,6 +124,9 @@
         <button type="button" id="btn-toggle-chat" class="btn btn-ghost btn-sm" aria-label="Toggle chat panel">
           Chat
         </button>
+        <button type="button" id="btn-room-theme" class="btn btn-ghost btn-sm" title="Toggle Light/Dark Theme">
+          🌓
+        </button>
         <button type="button" id="btn-leave-room" class="btn btn-ghost btn-sm">
           Leave
         </button>
@@ -207,11 +211,12 @@
         </div>
       </section>
 
-      <!-- Translucent Glass Side Panel (Chat + Members) -->
-      <aside class="glass-panel side-panel" id="side-panel" aria-label="Live chat and members">
+      <!-- Translucent Glass Side Panel (Chat + Queue + Members) -->
+      <aside class="glass-panel side-panel" id="side-panel" aria-label="Live chat, queue, and members">
         <div class="panel-header">
           <div class="segmented segmented-sm" role="tablist">
             <button type="button" role="tab" id="tab-chat" class="seg-btn active" aria-selected="true">Chat</button>
+            <button type="button" role="tab" id="tab-queue" class="seg-btn" aria-selected="false">Queue (<span id="queue-count-tab">0</span>)</button>
             <button type="button" role="tab" id="tab-members" class="seg-btn" aria-selected="false">
               Members (<span id="members-count-tab">1</span>)
             </button>
@@ -246,6 +251,13 @@
             />
             <button type="submit" id="btn-send-chat" class="btn btn-primary btn-sm">Send</button>
           </form>
+        </div>
+
+        <!-- Queue Tab -->
+        <div id="panel-queue" class="panel-body hidden">
+          <ul id="queue-list" class="queue-list">
+            <li class="empty-hint">Queue is empty.</li>
+          </ul>
         </div>
 
         <!-- Members Tab -->

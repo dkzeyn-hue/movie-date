@@ -118,5 +118,8 @@
       request(`/api/rooms/${encodeURIComponent(code)}/uploads/${encodeURIComponent(uploadId)}`, {
         method: 'DELETE',
       }),
+    getQueue: (code) => request(`/api/rooms/${encodeURIComponent(code)}/queue`),
+    addToQueue: (code, payload) => request(`/api/rooms/${encodeURIComponent(code)}/queue`, { method: 'POST', body: payload }),
+    removeFromQueue: (code, queueId) => request(`/api/rooms/${encodeURIComponent(code)}/queue/${encodeURIComponent(queueId)}`, { method: 'DELETE' }),
   };
 })();
