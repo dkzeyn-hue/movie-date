@@ -447,6 +447,7 @@
     socket.on('room:closing', ({ message }) => {
       showCleanupOverlay('Room Closed', message || 'The host deleted this room.', true);
     });
+    socket.on('webrtc:signal', ({ fromSessionId, signal }) => handleWebRtcSignal(fromSessionId, signal));
   }
 
   function enterRoomView(data) {
@@ -625,6 +626,7 @@
     $('tab-chat').addEventListener('click', () => switchSideTab('chat'));
     $('tab-queue').addEventListener('click', () => switchSideTab('queue'));
     $('tab-members').addEventListener('click', () => switchSideTab('members'));
+    $('btn-voice-chat').addEventListener('click', toggleVoiceChat);
 
     // Leave room
     $('btn-leave-room').addEventListener('click', () => {
@@ -909,6 +911,105 @@
     const btnRoom = $('btn-room-theme');
     if (btnHome) btnHome.onclick = toggleTheme;
     if (btnRoom) btnRoom.onclick = toggleTheme;
+  }
+
+  let localAudioStream = null;
+  const peerConnections = new Map();
+
+  async function toggleVoiceChat() {
+    const btn = $('btn-voice-chat');
+    if (localAudioStream) {
+      localAudioStream.getTracks().forEach((t) => t.stop());
+      localAudioStream = null;
+      for (const [, pc] of peerConnections.entries()) {
+        pc.close();
+      }
+      peerConnections.clear();
+      if (btn) btn.textContent = '🎙️ Voice: Off';
+      toast('Voice chat disconnected.', 'info');
+      return;
+    }
+
+    try {
+      localAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      if (btn) btn.textContent = '🎙️ Voice: On';
+      toast('Voice chat active! Speaking enabled.', 'success');
+    } catch {
+      toast('Microphone access denied or unavailable.', 'error');
+    }
+  }
+
+  function handleWebRtcSignal(fromSessionId, signal) {
+    if (!localAudioStream) return;
+    let pc = peerConnections.get(fromSessionId);
+    if (!pc) {
+      pc = createPeerConnection(fromSessionId, false);
+      peerConnections.set(fromSessionId, pc);
+    }
+
+    if (signal.type === 'offer') {
+      pc.setRemoteDescription(new RTCSessionDescription(signal))
+        .then(() => pc.createAnswer())
+        .then((answer) => pc.setLocalDescription(answer))
+        .then(() => {
+          if (state.socket) {
+            state.socket.emit('webrtc:signal', {
+              targetSessionId: fromSessionId,
+              signal: { type: 'answer', sdp: pc.localDescription },
+            });
+          }
+        })
+        .catch(() => {});
+    } else if (signal.type === 'answer') {
+      pc.setRemoteDescription(new RTCSessionDescription(signal)).catch(() => {});
+    } else if (signal.type === 'candidate') {
+      pc.addIceCandidate(new RTCIceCandidate(signal.candidate)).catch(() => {});
+    }
+  }
+
+  function createPeerConnection(remoteSessionId, isInitiator) {
+    const pc = new RTCPeerConnection({
+      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+    });
+
+    if (localAudioStream) {
+      localAudioStream.getTracks().forEach((track) => {
+        pc.addTrack(track, localAudioStream);
+      });
+    }
+
+    pc.onicecandidate = (event) => {
+      if (event.candidate && state.socket) {
+        state.socket.emit('webrtc:signal', {
+          targetSessionId: remoteSessionId,
+          signal: { type: 'candidate', candidate: event.candidate },
+        });
+      }
+    };
+
+    pc.ontrack = (event) => {
+      const remoteAudio = document.createElement('audio');
+      remoteAudio.srcObject = event.streams[0];
+      remoteAudio.autoplay = true;
+      remoteAudio.controls = false;
+      document.body.appendChild(remoteAudio);
+    };
+
+    if (isInitiator) {
+      pc.createOffer()
+        .then((offer) => pc.setLocalDescription(offer))
+        .then(() => {
+          if (state.socket) {
+            state.socket.emit('webrtc:signal', {
+              targetSessionId: remoteSessionId,
+              signal: { type: 'offer', sdp: pc.localDescription },
+            });
+          }
+        })
+        .catch(() => {});
+    }
+
+    return pc;
   }
 
   function renderQueue(queue = []) {

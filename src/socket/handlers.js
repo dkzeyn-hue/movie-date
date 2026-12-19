@@ -203,6 +203,23 @@ function registerSocketHandlers(io) {
       }
     });
 
+    // WebRTC signaling relay for voice chat
+    socket.on('webrtc:signal', ({ targetSessionId, signal }) => {
+      const roomId = socket.data.roomId;
+      if (!roomId || !targetSessionId || !signal) return;
+      io.in(roomId).fetchSockets().then((sockets) => {
+        for (const s of sockets) {
+          if (s.data && s.data.sessionId === targetSessionId) {
+            s.emit('webrtc:signal', {
+              fromSessionId: sessionId,
+              signal,
+            });
+            break;
+          }
+        }
+      }).catch(() => {});
+    });
+
     // Host-only playback control actions
     socket.on('playback:control', async (payload = {}, ack) => {
       try {
