@@ -36,6 +36,10 @@ const {
   createUploadRecord,
   markRoomForDeletion,
   serializeRoom,
+  addToQueue,
+  listQueue,
+  removeFromQueue,
+  popNextFromQueue,
 } = require('../services/roomService');
 const { processDeletionJob, deleteSingleUpload } = require('../services/cleanupWorker');
 const { searchYouTube, getYouTubeVideoInfo } = require('../services/youtube');
@@ -573,6 +577,71 @@ function createApiRouter({ getIo }) {
       }
 
       await storage.streamObject(upload.object_key, req, res, upload.mime_type);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // List queue
+  router.get('/rooms/:code/queue', async (req, res, next) => {
+    try {
+      const room = await getRoomByCode(req.params.code);
+      if (!room) return res.status(404).json({ error: 'Room not found.' });
+      const queue = await listQueue(room.id);
+      return res.json({ queue });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Add to queue
+  router.post('/rooms/:code/queue', async (req, res, next) => {
+    try {
+      const room = await getRoomByCode(req.params.code);
+      if (!room) return res.status(404).json({ error: 'Room not found.' });
+      const member = await getMember(room.id, req.sessionId);
+      if (!member) return res.status(403).json({ error: 'Join this room first.' });
+
+      const { mediaType, mediaId, title } = req.body || {};
+      if (!mediaType || !mediaId) {
+        return res.status(400).json({ error: 'mediaType and mediaId are required.' });
+      }
+
+      const item = await addToQueue({
+        roomId: room.id,
+        mediaType,
+        mediaId,
+        title: title || mediaId,
+        addedBy: member.display_name,
+      });
+
+      const io = getIo();
+      if (io) {
+        io.to(room.id).emit('queue:updated', { queue: await listQueue(room.id) });
+      }
+
+      return res.json({ item });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Remove from queue
+  router.delete('/rooms/:code/queue/:queueId', async (req, res, next) => {
+    try {
+      const room = await getRoomByCode(req.params.code);
+      if (!room) return res.status(404).json({ error: 'Room not found.' });
+      const member = await getMember(room.id, req.sessionId);
+      if (!member) return res.status(403).json({ error: 'Join this room first.' });
+
+      await removeFromQueue(room.id, req.params.queueId);
+
+      const io = getIo();
+      if (io) {
+        io.to(room.id).emit('queue:updated', { queue: await listQueue(room.id) });
+      }
+
+      return res.json({ success: true });
     } catch (err) {
       next(err);
     }

@@ -464,6 +464,69 @@ async function markRoomForDeletion(roomId) {
   };
 }
 
+async function addToQueue({ roomId, mediaType, mediaId, title, addedBy }) {
+  const db = getDb();
+  const queueId = generateId(12);
+  const now = Date.now();
+  const cleanTitle = sanitizeText(title, 120) || 'Untitled Video';
+  await db.run(
+    `INSERT INTO video_queue (id, room_id, media_type, media_id, title, added_by, created_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+    [queueId, roomId, mediaType, mediaId, cleanTitle, addedBy, now]
+  );
+  return {
+    id: queueId,
+    roomId,
+    mediaType,
+    mediaId,
+    title: cleanTitle,
+    addedBy,
+    createdAt: now,
+  };
+}
+
+async function listQueue(roomId) {
+  const db = getDb();
+  const rows = await db.all(
+    `SELECT id, room_id, media_type, media_id, title, added_by, created_at
+     FROM video_queue WHERE room_id = $1 ORDER BY created_at ASC`,
+    [roomId]
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    roomId: r.room_id,
+    mediaType: r.media_type,
+    mediaId: r.media_id,
+    title: r.title,
+    addedBy: r.added_by,
+    createdAt: Number(r.created_at),
+  }));
+}
+
+async function removeFromQueue(roomId, queueId) {
+  const db = getDb();
+  await db.run(`DELETE FROM video_queue WHERE id = $1 AND room_id = $2`, [queueId, roomId]);
+}
+
+async function popNextFromQueue(roomId) {
+  const db = getDb();
+  const next = await db.get(
+    `SELECT * FROM video_queue WHERE room_id = $1 ORDER BY created_at ASC LIMIT 1`,
+    [roomId]
+  );
+  if (!next) return null;
+  await db.run(`DELETE FROM video_queue WHERE id = $1`, [next.id]);
+  return {
+    id: next.id,
+    roomId: next.room_id,
+    mediaType: next.media_type,
+    mediaId: next.media_id,
+    title: next.title,
+    addedBy: next.added_by,
+    createdAt: Number(next.created_at),
+  };
+}
+
 module.exports = {
   serializeRoom,
   serializeMember,
@@ -488,4 +551,8 @@ module.exports = {
   getUploadById,
   createUploadRecord,
   markRoomForDeletion,
+  addToQueue,
+  listQueue,
+  removeFromQueue,
+  popNextFromQueue,
 };

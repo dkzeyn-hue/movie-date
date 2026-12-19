@@ -79,3 +79,15 @@ CREATE TABLE IF NOT EXISTS deletion_jobs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_deletion_jobs_due ON deletion_jobs(status, next_retry_at);
+
+CREATE TABLE IF NOT EXISTS video_queue (
+  id TEXT PRIMARY KEY,
+  room_id TEXT NOT NULL,
+  media_type TEXT NOT NULL, -- youtube | upload
+  media_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  added_by TEXT NOT NULL,
+  created_at BIGINT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_video_queue_room ON video_queue(room_id, created_at);

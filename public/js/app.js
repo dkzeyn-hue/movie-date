@@ -927,6 +927,20 @@
   // BOOTSTRAP
   // ============================================================
   async function init() {
+    const savedTheme = loadLocal('movie_date_theme', 'dark');
+    document.documentElement.setAttribute('data-theme', savedTheme);
+
+    const btnToggleTheme = $('btn-toggle-theme');
+    if (btnToggleTheme) {
+      btnToggleTheme.addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', current);
+        saveLocal('movie_date_theme', current);
+        closeModal('modal-settings');
+        toast(`Switched to ${current} mode.`, 'info');
+      });
+    }
+
     bindEvents();
     $('display-name-input').value = state.displayName;
     updateHomeAvatar();
